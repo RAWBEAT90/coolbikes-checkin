@@ -387,9 +387,10 @@ function payload(){const r=record(''), c=r.checkins; return {codigo:bookingCode(
  marketing_ok:D.mk==='yes',media_whatsapp:D.media==='yes',fotos_ok:D.photo,privacidad_ok:D.privacy,waiver_version:'1.0',clausulas_aceptadas:D.w.length+(D.wMinor?1:0),firma_png:D.sig,user_agent:navigator.userAgent.slice(0,250)}}
 const healthNote=()=>{ if(D.hasHealth!=='yes')return null; const HS=Object.fromEntries(O.health.map(([k,l])=>[k,l.es])); const parts=D.health.filter(k=>k!=='other').map(k=>HS[k]); if(D.health.includes('other')) parts.push('Otra'+(D.healthOther.trim()?': '+D.healthOther.trim()+(lang!=='es'?' (escrito en '+(lang==='en'?'inglés':'francés')+')':''):'')); return parts.join('; ')||null};
 const refCode=()=>((D.name||'AMIGO').normalize('NFD').replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,8)||'AMIGO')+'10';
-let mode=location.hash==='#guia'?'guide':'form', G={tour:'hidden-cenote',shift:autoShift(),date:todayMX()}, PIN='open', gRows=null, gErr='', gBusy=false, gTimer=null;
+let mode=location.hash==='#guia'?'guide':'form', G={tour:'all',shift:autoShift(),date:todayMX()}, PIN='open', gRows=null, gErr='', gBusy=false, gTimer=null;
 try{sessionStorage.removeItem('cb-pin')}catch(e){}
-const gCode=()=>{const x=TOURS.find(x=>x.k===G.tour); const d=G.date.split('-'); return `${x.code}-${G.shift==='pm'?'T':'M'}-${d[2]}${d[1]}${d[0].slice(2)}`};
+const gCodeFor=k=>{const x=TOURS.find(x=>x.k===k); const d=G.date.split('-'); return `${x.code}-${G.shift==='pm'?'T':'M'}-${d[2]}${d[1]}${d[0].slice(2)}`};
+const gCode=()=>{if(G.tour!=='all')return gCodeFor(G.tour); const d=G.date.split('-'); return `Todos · ${G.shift==='pm'?'T':'M'}-${d[2]}${d[1]}${d[0].slice(2)}`};
 const REQ_ES=Object.fromEntries(O.reqs.map(([k,l])=>[k,l.es]));
 function flagsOf(r){const f=[];
  if(r.sabe_bici==='no')f.push(['crit','No sabe andar en bici']); else if(r.sabe_bici==='some')f.push(['warn','Anda poco en bici']);
@@ -400,7 +401,7 @@ function flagsOf(r){const f=[];
  (r.menores||[]).forEach(m=>{const a=m.dob?Math.floor((Date.now()-Date.parse(m.dob))/31557600000):null; f.push(['info','Menor: '+m.name+(a!==null?' ('+a+' años)':'')])});
  return f}
 const sev=f=>f.some(x=>x[0]==='crit')?2:f.some(x=>x[0]==='warn')?1:0;
-async function loadGuide(){ if(!PIN)return; gBusy=true; try{const r=await fetch(SB_URL+'/rest/v1/rpc/guide_summary_open',{method:'POST',headers:sbHeaders,body:JSON.stringify({p_codigo:gCode()})}); const j=await r.json(); if(!r.ok){gRows=null; gErr=/pin/i.test(j.message||'')?'PIN incorrecto.':/intentos/i.test(j.message||'')?'Demasiados intentos. Espera 15 minutos.':'No se pudo cargar. Revisa tu conexión.'; if(/pin|intentos/i.test(j.message||'')){PIN='';try{sessionStorage.removeItem('cb-pin')}catch(e){}}} else if(Array.isArray(j)&&j[0]&&j[0].error){gRows=null; gErr='PIN incorrecto.'; PIN=''; try{sessionStorage.removeItem('cb-pin')}catch(e){}} else {gRows=j; gErr=''}}catch(e){gErr='No se pudo cargar. Revisa tu conexión.'} gBusy=false; if(mode==='guide')renderGuide()}
+async function loadGuide(){ if(!PIN)return; gBusy=true; try{const list=G.tour==='all'?TOURS:TOURS.filter(x=>x.k===G.tour); const res=await Promise.all(list.map(async x=>{const r=await fetch(SB_URL+'/rest/v1/rpc/guide_summary_open',{method:'POST',headers:sbHeaders,body:JSON.stringify({p_codigo:gCodeFor(x.k)})}); const j=await r.json(); return {r,j:Array.isArray(j)?j.map(o=>Object.assign({_tour:x.name},o)):j}})); const bad=res.find(o=>!o.r.ok)||res.find(o=>Array.isArray(o.j)&&o.j[0]&&o.j[0].error); const r=bad?bad.r:{ok:true}; const j=bad?bad.j:[].concat(...res.map(o=>o.j)); if(!r.ok){gRows=null; gErr=/pin/i.test(j.message||'')?'PIN incorrecto.':/intentos/i.test(j.message||'')?'Demasiados intentos. Espera 15 minutos.':'No se pudo cargar. Revisa tu conexión.'; if(/pin|intentos/i.test(j.message||'')){PIN='';try{sessionStorage.removeItem('cb-pin')}catch(e){}}} else if(Array.isArray(j)&&j[0]&&j[0].error){gRows=null; gErr='PIN incorrecto.'; PIN=''; try{sessionStorage.removeItem('cb-pin')}catch(e){}} else {gRows=j; gErr=''}}catch(e){gErr='No se pudo cargar. Revisa tu conexión.'} gBusy=false; if(mode==='guide')renderGuide()}
 function renderGuide(){
  document.getElementById('prog').hidden=true; document.getElementById('bar').hidden=true;
  if(!PIN){view.innerHTML=`<div class="lead"><div class="eyebrow">Modo guía</div><h2>Acceso del staff</h2><p>Escribe el PIN del equipo para ver el resumen del grupo.</p></div>
@@ -408,15 +409,17 @@ function renderGuide(){
  const code=gCode(), rows=(gRows||[]).map(r=>({r,f:flagsOf(r)})).sort((a,b)=>sev(b.f)-sev(a.f)||String(a.r.nombre).localeCompare(b.r.nombre));
  const alert=rows.filter(x=>x.f.length), ok=rows.filter(x=>!x.f.length), crit=rows.filter(x=>sev(x.f)===2).length;
  const LG={es:'ES',en:'EN',fr:'FR'};
- const sub=r=>`${LG[r.idioma]||''}${r.estatura?' · '+esc(r.estatura)+' cm':''}${r.peso?' · '+esc(r.peso)+' kg':''}`;
+ const sub=r=>`${G.tour==='all'&&r._tour?'<b>'+esc(r._tour)+'</b> · ':''}${LG[r.idioma]||''}${r.estatura?' · '+esc(r.estatura)+' cm':''}${r.peso?' · '+esc(r.peso)+' kg':''}`;
+ const porTour=G.tour==='all'&&gRows?TOURS.map(x=>[x.name,(gRows||[]).filter(r=>r._tour===x.name).length]).filter(x=>x[1]):[];
  const card=({r,f})=>`<div class="person ${sev(f)===2?'crit':sev(f)===1?'warn':''}"><div class="top"><span class="nm">${esc(r.nombre)}</span><span class="sub">${sub(r)}</span></div><div class="pills">${f.map(([c,txt])=>`<span class="pl ${c}">${esc(txt)}</span>`).join('')}</div></div>`;
  view.innerHTML=`<div class="lead"><div class="eyebrow">Modo guía</div><h2>Resumen del grupo</h2><p>Elige la salida y revisa a quién cuidar antes de arrancar.</p></div>
- <div class="card"><div class="gsel"><div class="f full"><label for="g-tour">Tour</label><select id="g-tour">${TOURS.map(x=>`<option value="${x.k}" ${G.tour===x.k?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+ <div class="card"><div class="gsel"><div class="f full"><label for="g-tour">Tour</label><select id="g-tour"><option value="all" ${G.tour==='all'?'selected':''}>Todos los tours</option>${TOURS.map(x=>`<option value="${x.k}" ${G.tour===x.k?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
  <div class="f"><span class="q">Horario</span><div class="chips"><button type="button" class="chip" data-g="am" aria-pressed="${G.shift==='am'}">Mañana</button><button type="button" class="chip" data-g="pm" aria-pressed="${G.shift==='pm'}">Tarde</button></div></div>
  <div class="f"><label for="g-date">Fecha</label><input id="g-date" type="date" value="${G.date}"></div>
  <div class="f full"><span class="q">Salida</span><div class="code">${code}</div></div></div></div>
  ${gErr?`<div class="flag">${esc(gErr)}</div>`:''}
  <div class="stats"><div class="stat"><b>${gRows?rows.length:'…'}</b><span>registrados</span></div><div class="stat ${crit?'alert':''}"><b>${gRows?crit:'…'}</b><span>atención alta</span></div><div class="stat"><b>${gRows?alert.length-crit:'…'}</b><span>a revisar</span></div></div>
+ ${porTour.length?`<div class="pills">${porTour.map(([n,c])=>`<span class="pl info">${esc(n)}: ${c}</span>`).join('')}</div>`:''}
  ${gRows&&!rows.length?`<div class="card"><b>Aún no hay check-ins para esta salida.</b><span class="hint">Cuando cada cliente termine su formulario aparecerá aquí con sus alertas.</span></div>`:''}
  ${alert.length?`<h3 style="font-size:18px">Revisar antes de salir</h3>${alert.map(card).join('')}`:''}
  ${ok.length?`<h3 style="font-size:18px">Sin alertas</h3><div class="clean">${ok.map(({r})=>`<div><b>${esc(r.nombre)}</b><span>${sub(r)}</span></div>`).join('')}</div>`:''}
