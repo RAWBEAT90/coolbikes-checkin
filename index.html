@@ -510,6 +510,80 @@ function initSig(){sigCanvas=document.getElementById('sig'); sigDirty=false; con
 }
 function clearSig(){if(!ctx)return;ctx.clearRect(0,0,sigCanvas.width,sigCanvas.height);sigDirty=false}
 
+// ===== Pre-registro: estatura y peso desde las reservas (Airbnb / web) =====
+const PRE_URL='https://script.google.com/macros/s/AKfycbx2v8oRWnMQh8zmsoyhkeuU8MyYbBinLl6kYe8SM6dDbUpr0dPem8Zj5--B6I6BWlx-pQ/exec';
+const PT={es:{found:'Ya tenemos tus medidas de la reserva',foundP:'Las pusimos abajo. Corrígelas si algo cambió.',pick:'Tu reserva trae estas medidas. ¿Cuál eres tú?',none:'Ninguna / escribirlas yo',tit:'¿Tu reserva está a nombre de otra persona? Escribe el nombre del titular y buscamos tus medidas.',titPh:'Nombre del titular',search:'Buscar',nf:'No encontramos medidas en esa reserva. Escríbelas abajo.',busy:'Buscando tu reserva…'},
+ en:{found:'We already have your measurements from the booking',foundP:'We filled them in below. Fix them if anything changed.',pick:'Your booking includes these measurements. Which one is you?',none:'None / I\'ll type them',tit:'Is your booking under someone else\'s name? Type the lead traveler\'s name and we\'ll look up your measurements.',titPh:'Lead traveler\'s name',search:'Search',nf:'We couldn\'t find measurements in that booking. Please type them below.',busy:'Looking up your booking…'},
+ fr:{found:'Nous avons déjà vos mesures grâce à la réservation',foundP:'Nous les avons remplies ci-dessous. Corrigez-les si besoin.',pick:'Votre réservation contient ces mesures. Laquelle est la vôtre ?',none:'Aucune / je les écris',tit:'La réservation est au nom d\'une autre personne ? Écrivez le nom du titulaire et nous cherchons vos mesures.',titPh:'Nom du titulaire',search:'Chercher',nf:'Aucune mesure trouvée dans cette réservation. Écrivez-les ci-dessous.',busy:'Recherche de votre réservation…'}};
+const pt=k=>(PT[lang]||PT.es)[k];
+let PRE={key:'',busy:false,res:null,done:false,tit:'',triedTit:false};
+const preKeyNow=()=>[D.date,D.shift,D.tour,D.name.trim().toLowerCase(),D.last.trim().toLowerCase()].join('|');
+function preFill(cm,kg,force){
+ if(lang==='es'){ if(cm&&(force||!D.height))D.height=String(Math.round(cm)); if(kg&&(force||!D.weight))D.weight=String(Math.round(kg)); }
+ else { if(cm&&(force||(!D.hFt&&!D.hIn))){const tin=cm/2.54; let ft=Math.floor(tin/12), inch=Math.round(tin-ft*12); if(inch===12){ft++;inch=0} D.hFt=String(ft); D.hIn=String(inch)} if(kg&&(force||!D.wLb))D.wLb=String(Math.round(kg/0.4536)); }
+ // guarda también en cm/kg para que se conserve al cambiar de idioma
+ if(cm&&(force||!D.height))D.height=String(Math.round(cm)); if(kg&&(force||!D.weight))D.weight=String(Math.round(kg));
+}
+async function preLookup(tit){
+ if(!D.name.trim()||!D.date||!D.tour)return;
+ PRE.busy=true; if(step===3)render();
+ try{const q=new URLSearchParams({a:'buscar',f:D.date,t:D.shift,tour:D.tour,n:D.name.trim(),l:D.last.trim()}); if(tit)q.set('tit',tit);
+  const r=await fetch(PRE_URL+'?'+q.toString()); const j=await r.json();
+  if(j&&j.ok){PRE.res=j; if(j.auto){preFill(j.auto.cm,j.auto.kg,!!tit); PRE.done=true} else if(j.opciones&&j.opciones.length===0)PRE.done=false}
+ }catch(e){PRE.res=null}
+ PRE.busy=false; if(tit)PRE.triedTit=true; save(); if(step===3&&mode!=='guide')render();
+}
+function preCard(){
+ if(PRE.busy)return `<div class="card"><span class="hint">${pt('busy')}</span></div>`;
+ const j=PRE.res;
+ if(j&&j.auto&&PRE.done){const u=lang==='es'?`${esc(D.height)} cm · ${esc(D.weight)} kg`:`${esc(D.hFt)}′${esc(D.hIn)}″ · ${esc(D.wLb)} lb`; return `<div class="okbox"><b>✓ ${pt('found')}</b> (${u})<br>${pt('foundP')}</div>`}
+ if(j&&j.match&&j.opciones&&j.opciones.length&&!PRE.done){
+  return `<div class="card"><span class="q">${pt('pick')}</span><div class="chips">${j.opciones.map((o,i)=>`<button type="button" class="chip" data-pre="${i}">${esc(o.label)}${o.cm?' · '+(lang==='es'?o.cm+' cm':Math.floor(o.cm/2.54/12)+'′'+Math.round(o.cm/2.54%12)+'″'):''}${o.kg?' · '+(lang==='es'?Math.round(o.kg)+' kg':Math.round(o.kg/0.4536)+' lb'):''}</button>`).join('')}<button type="button" class="chip" data-pre="none">${pt('none')}</button></div></div>`}
+ if(PRE.done)return '';
+ return `<div class="card"><span class="hint">${pt('tit')}</span><div class="two" style="align-items:end"><div class="f"><input id="pre-tit" type="text" value="${esc(PRE.tit)}" placeholder="${esc(pt('titPh'))}" autocomplete="off"></div><button type="button" class="ghost" id="pre-go">${pt('search')}</button></div>${PRE.triedTit&&!(j&&j.match&&j.opciones&&j.opciones.length)?`<span class="hint">${pt('nf')}</span>`:''}</div>`;
+}
+const _R3=R[3];
+R[3]=()=>_R3().replace('<div class="card">',preCard()+'<div class="card">');
+const _render=render;
+render=function(){ _render(); if(mode!=='guide'&&step===3&&!PRE.busy){const k=preKeyNow(); if(k!==PRE.key){PRE={key:k,busy:false,res:null,done:false,tit:'',triedTit:false}; preLookup('')}} };
+view.addEventListener('click',e=>{ if(mode==='guide')return;
+ const b=e.target.closest('[data-pre]'); if(b){e.stopPropagation(); const j=PRE.res; if(b.dataset.pre!=='none'&&j&&j.opciones){const o=j.opciones[+b.dataset.pre]; preFill(o.cm,o.kg,true)} PRE.done=true; save(); render(); return}
+ if(e.target.id==='pre-go'){e.stopPropagation(); const v=(document.getElementById('pre-tit')||{}).value||''; PRE.tit=v.trim(); if(PRE.tit)preLookup(PRE.tit)}
+},true);
+
+// ===== Modo guía: PIN + reservas de la salida =====
+let gPre=null, gPreErr='';
+try{PIN=localStorage.getItem('cb-guia-pin')||''}catch(e){PIN=''}
+const _loadGuide=loadGuide;
+loadGuide=async function(){ if(!PIN)return; const pin=PIN; let j=null;
+ try{const q=new URLSearchParams({a:'guia',pin,f:G.date,t:G.shift}); const r=await fetch(PRE_URL+'?'+q.toString()); j=await r.json()}catch(e){j=null}
+ if(j&&j.ok===false&&(j.error==='pin'||j.error==='intentos')){PIN=''; gRows=null; gPre=null; try{localStorage.removeItem('cb-guia-pin')}catch(e){} gErr=j.error==='pin'?'PIN incorrecto.':'Demasiados intentos. Espera 15 minutos.'; if(mode==='guide')renderGuide(); return}
+ if(j&&j.ok){gPre=j; gPreErr=''; try{localStorage.setItem('cb-guia-pin',pin)}catch(e){}} else {gPreErr='No se pudieron cargar las reservas (Airbnb / web).'}
+ await _loadGuide();
+};
+const preTok=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean);
+function preSection(){
+ if(!gPre)return gPreErr?`<div class="flag">${esc(gPreErr)}</div>`:'';
+ if(gPre.fecha!==G.date||gPre.turno!==G.shift)return '';
+ const list=(gPre.reservas||[]).filter(r=>G.tour==='all'||!r.tour||r.tour===G.tour);
+ const names=[...new Set((gRows||[]).map(r=>preTok(r.nombre)[0]).filter(Boolean))];
+ const TN=k=>(TOURS.find(x=>x.k===k)||{}).name||'';
+ const pax=list.reduce((a,r)=>a+(+r.pax||0),0);
+ const card=r=>{const con=(r.pasajeros||[]).filter(p=>p.cm||p.kg); const falta=Math.max(0,(+r.pax||0)-con.length);
+  const tit=preTok(r.titular); const hechos=names.filter(n=>tit.includes(n)||(r.pasajeros||[]).some(p=>preTok(p.nombre)[0]===n)).length;
+  return `<div class="person ${falta?'warn':''}"><div class="top"><span class="nm">${esc(r.titular||'Sin nombre')}</span><span class="sub">${G.tour==='all'&&r.tour?'<b>'+esc(TN(r.tour))+'</b> · ':''}${esc(r.canal)}${r.pax?' · '+r.pax+' pax':''}${r.hora?' · '+esc(r.hora):''}</span></div>
+  <div class="pills">${con.map(p=>`<span class="pl info">${esc(p.nombre||'Pasajero '+p.n)}${p.cm?' · '+p.cm+' cm':''}${p.kg?' · '+Math.round(p.kg)+' kg':''}</span>`).join('')}${falta?`<span class="pl warn">${con.length?'Faltan '+falta:'Sin medidas'}: pedir en check-in</span>`:''}${hechos?`<span class="pl info">✓ ${hechos} con check-in</span>`:''}</div>
+  ${(r.mensajes||[]).length?`<details style="margin-top:6px"><summary class="hint">Mensaje de Airbnb</summary>${r.mensajes.map(m=>`<p class="hint" style="white-space:pre-wrap">${esc(m.de)}: ${esc(m.texto)}</p>`).join('')}</details>`:''}</div>`};
+ const sueltos=(gPre.sueltos||[]).filter(m=>G.tour==='all'||!m.tour||m.tour===G.tour);
+ return `<h3 style="font-size:18px">Reservas de esta salida</h3><p class="hint" style="margin-top:-6px">${list.length} reserva${list.length===1?'':'s'}${pax?' · '+pax+' pax':''}. Estaturas y pesos de la web y de los mensajes de Airbnb.</p>
+ ${list.length?list.map(card).join(''):'<div class="card"><span class="hint">No hay reservas en el calendario para esta salida.</span></div>'}
+ ${sueltos.length?`<details class="card"><summary><b>Mensajes de Airbnb sin reserva encontrada (${sueltos.length})</b></summary>${sueltos.map(m=>`<p class="hint" style="white-space:pre-wrap"><b>${esc(m.de)}</b>${m.pax?' · '+m.pax+' pax':''}: ${esc(m.texto)}</p>`).join('')}</details>`:''}`;
+}
+const _renderGuide=renderGuide;
+renderGuide=function(){ _renderGuide(); if(!PIN)return; const btn=document.getElementById('g-refresh'); if(btn&&btn.parentElement)btn.parentElement.insertAdjacentHTML('beforebegin',preSection()); };
+view.addEventListener('click',e=>{ if(mode!=='guide')return; if(e.target.id==='g-out'){try{localStorage.removeItem('cb-guia-pin')}catch(_){} gPre=null} if(e.target.closest('[data-g]')||e.target.id==='g-enter')gPre=null },true);
+view.addEventListener('change',e=>{ if(mode==='guide'&&e.target.id==='g-date')gPre=null },true);
+
 if(step===6)step=0;
 if(mode==='guide')setMode('guide'); else render();
 })();
