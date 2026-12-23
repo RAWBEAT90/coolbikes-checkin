@@ -245,7 +245,7 @@ const T = {
   readMore:'Leer',accept:'Acepto',privacy:'Acepto el aviso de privacidad, los términos y la política de cancelación',photo:'Autorizo el uso de fotos y video donde aparezco en redes de Cool Bikes',sign:'Firma con tu dedo',clear:'Borrar',signLine:'Firma de',
   meta:'Se registrará: fecha, hora, dispositivo e idioma · Waiver v1.0',
   required:'Este dato es obligatorio',sendErr:'No se pudo enviar. Revisa tu conexión a internet y vuelve a tocar "Firmar y enviar".',emailBad:'Revisa tu correo',chooseOne:'Elige una opción',mustAccept:'Debes aceptar para continuar',mustSign:'Falta tu firma',
-  dH:'¡Listo, nos vemos en la ruta!',dP:'Tu check-in y tu waiver firmado quedaron registrados. Preséntate con tu guía.',dRef:'Tu código de referido',dRefP:'Compártelo: tu amigo recibe 10% y tú 10% en tu próximo tour.',dNext:'Check-in de mi acompañante',dJson:'Ver datos que se guardan (prototipo)',dReview:'Al terminar el tour te mandamos tus fotos y videos por correo (revisa también spam).',
+  dH:'¡Listo, nos vemos en la ruta!',dP:'Tu check-in y tu waiver firmado quedaron registrados. Preséntate con tu guía.',dRef:'Tu código de referido',dRefP:'Compártelo: tu amigo recibe 10% y tú 10% en tu próximo tour.',dNext:'Terminar',dJson:'Ver datos que se guardan (prototipo)',dReview:'Al terminar el tour te mandamos tus fotos y videos por correo (revisa también spam).',
   foot:'Cool Bikes · 5ta Avenida y Calle 24, Playa del Carmen'},
  en:{start:'Start check-in',next:'Continue',back:'Back',submit:'Sign and submit',stepOf:(a,b)=>`Step ${a} of ${b}`,
   wEy:'Check-in · Cool Bikes',wH:'Welcome! Get ready to ride',wP:'Fill in your check-in in 3 minutes while we fit your e-bike. Each adult in the group does their own check-in.',
@@ -265,7 +265,7 @@ const T = {
   readMore:'Read',accept:'I accept',privacy:'I accept the privacy notice, terms and cancellation policy',photo:'I allow Cool Bikes to use photos and video of me on social media',sign:'Sign with your finger',clear:'Clear',signLine:'Signature of',
   meta:'We record: date, time, device and language · Waiver v1.0',
   required:'This field is required',sendErr:'We couldn\'t send it. Check your internet connection and tap "Sign and submit" again.',emailBad:'Check your email',chooseOne:'Choose an option',mustAccept:'You must accept to continue',mustSign:'Your signature is missing',
-  dH:'All set, see you on the trail!',dP:'Your check-in and signed waiver are registered. Meet your guide.',dRef:'Your referral code',dRefP:'Share it: your friend gets 10% off and you get 10% off your next tour.',dNext:'Check in my companion',dJson:'See the data we store (prototype)',dReview:'After the tour we\'ll email you your photos and videos (check your spam folder too).',
+  dH:'All set, see you on the trail!',dP:'Your check-in and signed waiver are registered. Meet your guide.',dRef:'Your referral code',dRefP:'Share it: your friend gets 10% off and you get 10% off your next tour.',dNext:'Finish',dJson:'See the data we store (prototype)',dReview:'After the tour we\'ll email you your photos and videos (check your spam folder too).',
   foot:'Cool Bikes · 5th Avenue & 24th Street, Playa del Carmen'},
  fr:{start:'Commencer le check-in',next:'Continuer',back:'Retour',submit:'Signer et envoyer',stepOf:(a,b)=>`Étape ${a} sur ${b}`,
   wEy:'Check-in · Cool Bikes',wH:'Bienvenue ! Prêt à rouler',wP:'Remplissez votre check-in en 3 minutes pendant que nous réglons votre vélo électrique. Chaque adulte du groupe fait le sien.',
@@ -285,7 +285,7 @@ const T = {
   readMore:'Lire',accept:'J\'accepte',privacy:'J\'accepte l\'avis de confidentialité, les conditions et la politique d\'annulation',photo:'J\'autorise Cool Bikes à utiliser les photos et vidéos où j\'apparais sur ses réseaux',sign:'Signez avec votre doigt',clear:'Effacer',signLine:'Signature de',
   meta:'Nous enregistrons : date, heure, appareil et langue · Décharge v1.0',
   required:'Ce champ est obligatoire',sendErr:'Envoi impossible. Vérifiez votre connexion et touchez à nouveau « Signer et envoyer ».',emailBad:'Vérifiez votre e-mail',chooseOne:'Choisissez une option',mustAccept:'Vous devez accepter pour continuer',mustSign:'Votre signature manque',
-  dH:'C\'est prêt, à tout de suite sur la route !',dP:'Votre check-in et votre décharge signée sont enregistrés. Rejoignez votre guide.',dRef:'Votre code de parrainage',dRefP:'Partagez-le : votre ami a 10 % de réduction et vous aussi sur votre prochain tour.',dNext:'Check-in de mon accompagnant',dJson:'Voir les données enregistrées (prototype)',dReview:'Après le tour, nous vous enverrons vos photos et vidéos par e-mail (vérifiez aussi vos spams).',
+  dH:'C\'est prêt, à tout de suite sur la route !',dP:'Votre check-in et votre décharge signée sont enregistrés. Rejoignez votre guide.',dRef:'Votre code de parrainage',dRefP:'Partagez-le : votre ami a 10 % de réduction et vous aussi sur votre prochain tour.',dNext:'Terminer',dJson:'Voir les données enregistrées (prototype)',dReview:'Après le tour, nous vous enverrons vos photos et vidéos par e-mail (vérifiez aussi vos spams).',
   foot:'Cool Bikes · 5e Avenue et Rue 24, Playa del Carmen'}
 };
 const O = {
@@ -368,7 +368,7 @@ const R = {
  return `<section class="hero" style="text-align:left"><div class="done-ic" aria-hidden="true"></div><h2 style="margin-top:16px">${t('dH')}</h2><p>${t('dP')}</p><span class="tourpill">${esc(bookingCode())} · ${esc((TOURS.find(x=>x.k===D.tour)||{}).name||'')}</span></section>
  <div class="card"><span class="eyebrow">${t('dRef')}</span><div class="refcode">${esc(code)}</div><span class="hint">${t('dRefP')}</span></div>
  ${D.media==='yes'?`<div class="okbox">${t('dReview')}</div>`:''}
- <button class="btn btn-cta" type="button" id="again">${t('dNext')}</button>
+ <button class="btn btn-cta" type="button" id="finish">${t('dNext')}</button>
  <p class="foot">${t('foot')}</p>`}
 };
 
@@ -461,6 +461,7 @@ view.addEventListener('click',e=>{
  if(e.target.id==='addMinor'){D.minors.push({name:'',dob:''});render();return}
  const rm=e.target.closest('[data-rm]'); if(rm){D.minors.splice(+rm.dataset.rm,1);render();return}
  if(e.target.id==='clr'){clearSig();return}
+ if(e.target.id==='finish'){D=blank(); step=0; try{localStorage.removeItem(KEY)}catch(_){} render(); window.scrollTo(0,0); return}
  if(e.target.id==='again'){const keep={channel:D.channel,booking:D.booking,tour:D.tour,shift:D.shift,date:D.date,partner:D.partner,found:D.found,stay:D.stay,with:D.with}; D=Object.assign(blank(),keep); D.ref=''; step=2; render(); window.scrollTo(0,0); return}
 });
 view.addEventListener('input',e=>{const el=e.target;
