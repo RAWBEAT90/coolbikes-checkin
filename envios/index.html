@@ -55,6 +55,12 @@ main{padding:16px 16px 48px}
 .note{font-size:13px;color:var(--muted);text-align:center;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.tsel{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.tsel b{font-size:14.5px}
+.tbtns{display:flex;gap:8px;flex-wrap:wrap}
+.tbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink)}
+.tbtn.on{background:var(--jungle);border-color:var(--jungle);color:#fff}
+.pill.wait{background:#FDE7D3;color:#9A4B00}
 </style>
 </head>
 <body>
@@ -71,7 +77,8 @@ var API = 'https://script.google.com/macros/s/AKfycbzy_PAXwR8tIZ46dl3wqUqUaDYvTr
 var K = new URLSearchParams(location.search).get('k') || '';
 try { if (K) localStorage.setItem('cb-envios-k', K); else K = localStorage.getItem('cb-envios-k') || ''; } catch (e) {}
 var hoyMX = function(){var o={};new Intl.DateTimeFormat('en-CA',{timeZone:'America/Cancun',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).forEach(function(x){o[x.type]=x.value});return o.year+'-'+o.month+'-'+o.day};
-var S = { fecha: hoyMX(), hoy: hoyMX(), turnos: [], inbox: '' };
+var F0 = new URLSearchParams(location.search).get('fecha');
+var S = { fecha: /^\d{4}-\d{2}-\d{2}$/.test(F0||'') ? F0 : hoyMX(), hoy: hoyMX(), turnos: [], inbox: '' };
 var busy = false, cargando = true;
 function api(params){ params.k = K; return fetch(API + '?' + new URLSearchParams(params).toString()).then(function(r){return r.json()}).then(function(j){ if (j && j.error) throw new Error(j.error); return j; }); }
 
@@ -89,23 +96,32 @@ function render(){
   document.getElementById('today').hidden=S.fecha===S.hoy;
   var h='';
   S.turnos.forEach(function(t,ti){
-    var done=t.clientes.filter(function(c){return c.correo}).length, tot=t.clientes.length;
+    var cf=t.clientes.filter(function(c){return !(t.elegido&&c.tourK&&c.tourK!==t.elegido)});
+    var done=cf.filter(function(c){return c.correo}).length, tot=t.clientes.length, totE=cf.length;
     h+='<section class="turno"><div class="thead"><h2>'+esc(t.etiqueta)+'</h2><span>'+tot+' cliente'+(tot===1?'':'s')+'</span></div>';
     h+='<div class="album"><div class="arow">'+(t.archivos>0?'<span class="pill ok">'+t.archivos+' fotos y videos</span>':'<span class="pill warn">Álbum vacío</span>')+
        (t.album?'<a class="ghost" target="_blank" href="'+esc(t.album)+'">Ver álbum</a>':'')+
        '<button class="ghost" data-proc="'+ti+'"'+(busy?' disabled':'')+'>Buscar fotos ahora</button></div>';
-    if(tot) h+='<div class="prog">'+done+' de '+tot+' correos enviados</div><div class="bar"><i style="width:'+(tot?Math.round(done/tot*100):0)+'%"></i></div>';
+    if(totE) h+='<div class="prog">'+done+' de '+totE+' correos enviados</div><div class="bar"><i style="width:'+Math.round(done/totE*100)+'%"></i></div>';
+    if(t.tours&&t.tours.length>1){
+      h+='<div class="tsel"><b>Salieron '+t.tours.length+' tours en este horario. ¿Cuál llevó el iPhone?</b><div class="tbtns">'+
+        t.tours.map(function(x){return '<button class="tbtn'+(t.elegido===x.k?' on':'')+'" data-tour="'+ti+'|'+esc(x.k)+'"'+(busy?' disabled':'')+'>'+esc(x.nombre)+'</button>'}).join('')+'</div>'+
+        '<div class="prog">'+(t.elegido?'Las fotos se mandan sólo a los clientes de ese tour.':(t.archivos>0?'<span class="pill wait">Correos en espera</span> Elige el tour para enviarlos.':'Elígelo antes de salir y los correos salen solos al regresar.'))+'</div></div>';
+    }
     if(t.archivos===0) h+='<div class="prog">Sube las fotos a la carpeta <a target="_blank" href="'+esc(S.inbox)+'">Inbox</a> y toca “Buscar fotos ahora”.</div>';
     h+='</div>';
     if(!tot){
       h+='<div class="empty">'+(t.checkins?'Hay '+t.checkins+' check-in(s). Toca “Buscar fotos ahora” para preparar la lista.':'Sin clientes con check-in en este horario.')+'</div>';
     }
     t.clientes.forEach(function(c,ci){
+      var sinFotos=t.elegido&&c.tourK&&c.tourK!==t.elegido;
       var ready=t.archivos>0&&c.wa;
       h+='<div class="cli'+(c.correo?' done':'')+'"><div class="ctop"><span class="nm">'+esc(c.nombre)+'</span><span class="lang">'+(LANG[c.idioma]||'ES')+'</span><span class="sub">'+esc(c.tour)+'</span></div>'+
          '<div class="sub">+'+esc(c.e164)+(c.email?' · '+esc(c.email):'')+'</div>'+
-         '<div class="marks"><span class="mk'+(c.correo?' on':'')+'">'+(c.correo?'Correo ✓ '+hhmm(c.correo):(c.email?'Correo pendiente':'Sin correo'))+'</span></div>';
-      if(!c.email) h+='<div class="sub">Sin correo registrado.</div>';
+         '<div class="marks"><span class="mk'+(c.correo?' on':'')+'">'+(c.correo?'Correo ✓ '+hhmm(c.correo):(sinFotos?'Sin álbum':(c.email?'Correo pendiente':'Sin correo')))+'</span></div>';
+      if(sinFotos) h+='<div class="sub">Su tour no llevó el iPhone: no se le manda álbum.</div>';
+      else if(!c.email) h+='<div class="sub">Sin correo registrado.</div>';
+      else if(!c.correo&&t.tours&&t.tours.length>1&&!t.elegido) h+='<div class="sub">En espera: elige arriba qué tour llevó el iPhone.</div>';
       else if(!c.correo) h+='<div class="sub">'+(t.archivos>0?'El correo sale en la próxima corrida o al tocar “Buscar fotos ahora”.':'El correo sale cuando el álbum tenga fotos.')+'</div>';
       h+='</div>';
     });
@@ -129,6 +145,11 @@ function mark(ti,ci,val){
 document.addEventListener('click',function(e){
   var s=e.target.closest('[data-send]'); if(s){var p=s.dataset.send.split(':');setTimeout(function(){mark(+p[0],+p[1],true)},300);return}
   var u=e.target.closest('[data-undo]'); if(u){var q=u.dataset.undo.split(':');mark(+q[0],+q[1],false);return}
+  var tb=e.target.closest('[data-tour]'); if(tb&&!busy){
+    var pp=tb.dataset.tour.split('|'), tt=S.turnos[+pp[0]]; busy=true; render(); toast('Guardando…');
+    api({api:'tour',fecha:S.fecha,turno:tt.turno,tour:pp.slice(1).join('|')}).then(function(d){busy=false;S=d;render();toast('Listo')}).catch(function(err){busy=false;render();toast('Error: '+err.message)});
+    return;
+  }
   var pr=e.target.closest('[data-proc]'); if(pr&&!busy){
     var t=S.turnos[+pr.dataset.proc]; busy=true; render(); toast('Buscando fotos…');
     api({api:'procesar',fecha:S.fecha,turno:t.turno}).then(function(d){busy=false;S=d;render();toast('Listo')}).catch(function(err){busy=false;render();toast('Error: '+err.message)});
